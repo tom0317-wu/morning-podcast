@@ -10,6 +10,14 @@
     <itunes:explicit>false</itunes:explicit>
     <itunes:block>Yes</itunes:block>
     <item>
+      <title>12/1（二）通勤晨報</title>
+      <description>黃仁勳今晚起赴美國國會說明、核電公投通過後的下一步、台股昨天大漲一千八百多點但外資十一月賣超創紀錄。</description>
+      <guid isPermaLink="false">morning-podcast-2026-12-01</guid>
+      <pubDate>Tue, 01 Dec 2026 06:00:00 +0800</pubDate>
+      <enclosure url="https://github.com/tom0317-wu/morning-podcast/releases/download/ep-2026-12-01/2026-12-01.mp3" length="10939968" type="audio/mpeg"/>
+      <itunes:duration>00:30:23</itunes:duration>
+    </item>
+    <item>
       <title>11/30（一）測試集：開場與三件大事</title>
       <description>系統測試用的短版。九合一結果與核電公投、美股費半大漲但台指期夜盤小跌、黃仁勳本週赴美國國會。</description>
       <guid isPermaLink="false">morning-podcast-2026-11-30</guid>
