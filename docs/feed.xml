@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+  <channel>
+    <title>通勤晨報</title>
+    <link>https://tom0317-wu.github.io/morning-podcast/</link>
+    <description>平日早上 40 分鐘的台灣與國際新聞、財經市場與專題。主持人 Peggy、Kelly。內容只講已確認的事實，傳聞會標明，不構成投資建議。</description>
+    <language>zh-tw</language>
+    <itunes:author>Tom</itunes:author>
+    <itunes:image href="https://tom0317-wu.github.io/morning-podcast/cover.png"/>
+    <itunes:explicit>false</itunes:explicit>
+    <itunes:block>Yes</itunes:block>
+
+  </channel>
+</rss>

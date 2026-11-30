@@ -1,0 +1,17 @@
+{
+  "show_title": "通勤晨報",
+  "show_description": "平日早上 40 分鐘的台灣與國際新聞、財經市場與專題。主持人 Peggy、Kelly。內容只講已確認的事實，傳聞會標明，不構成投資建議。",
+  "show_author": "Tom",
+  "language": "zh-tw",
+  "github_owner": "tom0317-wu",
+  "github_repo": "morning-podcast",
+  "voices": {
+    "Peggy": "zh-TW-HsiaoChenNeural",
+    "Kelly": "zh-TW-HsiaoYuNeural"
+  },
+  "speaking_rate": "+5%",
+  "pause_between_turns_ms": 350,
+  "output_format": "audio-24khz-48kbitrate-mono-mp3",
+  "bitrate_kbps": 48,
+  "max_chars_per_request": 1500
+}

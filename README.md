@@ -1,0 +1,43 @@
+# 通勤晨報 (morning-podcast)
+
+平日早上的雙主持新聞 Podcast。稿子由 Claude 每天清晨寫好推到 `episodes/`，GitHub Actions 用 Azure Speech 轉成 MP3、上傳成 Release，並更新 `docs/feed.xml`。
+
+訂閱網址：`https://tom0317-wu.github.io/morning-podcast/feed.xml`
+
+## 運作流程
+
+1. `episodes/YYYY-MM-DD.md` 推上 main。
+2. `Publish episode` workflow：把還沒有 Release 的稿子轉成 MP3 → 建立 Release `ep-YYYY-MM-DD` → 更新 `episodes/index.json` 與 `docs/feed.xml`。
+3. GitHub Pages（main 分支 `/docs`）提供 feed 和封面。
+
+## 一次性設定
+
+- Settings → Secrets and variables → Actions：新增 `AZURE_SPEECH_KEY`、`AZURE_SPEECH_REGION`（例如 `eastasia`）。
+- Settings → Pages：Source 選 Deploy from a branch，Branch 選 `main`、資料夾 `/docs`。
+- 想先試聽聲音：Actions → Voice samples → Run workflow，跑完下載 artifact。
+
+## 稿子格式
+
+```
+---
+title: 12/1（二）通勤晨報
+summary: 一句話摘要，會顯示在 App 的節目說明
+---
+Peggy：……
+Kelly：……（停頓）……
+```
+
+- 只有 `Peggy：` / `Kelly：` 開頭的行會被念出來；標題、來源清單等其他行會被略過，可以放在檔案最後。
+- `（停頓）` 會變成 0.6 秒停頓。
+- 聲音與語速在 `config.json` 設定。
+
+## 內容規則
+
+- 結構：開場 2 分鐘（日期、今日 2～3 件大事）→ 台灣與國際新聞 12 分鐘（5～6 則）→ 財經 10 分鐘（美股、費半、台積電 ADR、台指期夜盤、新台幣、油價；重點放在國際變化對台灣市場、匯率、產業的影響）→ 專題 15 分鐘（1～2 則：背景、已確認事實、各方說法、可能影響、還不確定的部分）→ 結尾 1 分鐘回顧。
+- 長度：約 9,000～10,000 字。
+- 追蹤主題：半導體、AI、能源、股市分析。
+- 每則口頭講出處（例如「據中央社報導」「據經濟日報引述路透」）；轉述要講清楚是轉述。
+- 沒證實的不當事實講；傳聞直接說是傳聞；不給買賣建議、不預測漲跌。
+- 台灣用語與台灣譯名（輝達、黃仁勳、影片、品質、網路）；數字寫成好念的形式。
+- 資料截止時間：清晨 5:30。
+- 週一開場多 1 分鐘整理週末大事。

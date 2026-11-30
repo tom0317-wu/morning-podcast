@@ -1,0 +1,57 @@
+name: Publish episode
+
+on:
+  push:
+    branches: [main]
+    paths: ["episodes/*.md"]
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "Re-publish one date (YYYY-MM-DD); leave empty to publish every script that has no release yet"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install requests
+
+      - name: Synthesize new episodes and upload as releases
+        env:
+          AZURE_SPEECH_KEY: ${{ secrets.AZURE_SPEECH_KEY }}
+          AZURE_SPEECH_REGION: ${{ secrets.AZURE_SPEECH_REGION }}
+          GH_TOKEN: ${{ github.token }}
+          ONLY_DATE: ${{ github.event.inputs.date }}
+        run: |
+          set -e
+          for f in episodes/*.md; do
+            d=$(basename "$f" .md)
+            if [ -n "$ONLY_DATE" ] && [ "$d" != "$ONLY_DATE" ]; then continue; fi
+            if [ -z "$ONLY_DATE" ] && gh release view "ep-$d" >/dev/null 2>&1; then continue; fi
+            echo "::group::$d"
+            python scripts/build.py synth "$f" "out/$d.mp3"
+            gh release delete "ep-$d" --yes --cleanup-tag 2>/dev/null || true
+            gh release create "ep-$d" "out/$d.mp3" --title "$d" --notes "通勤晨報 $d"
+            echo "::endgroup::"
+          done
+
+      - name: Commit updated feed
+        run: |
+          git config user.name "podcast-bot"
+          git config user.email "podcast-bot@users.noreply.github.com"
+          git add docs/feed.xml episodes/index.json
+          git diff --cached --quiet || git commit -m "Update feed"
+          git push
