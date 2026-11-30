@@ -7,7 +7,7 @@
   "github_repo": "morning-podcast",
   "voices": {
     "Peggy": "zh-TW-HsiaoChenNeural",
-    "Kelly": "zh-TW-HsiaoYuNeural"
+    "Kelly": "zh-TW-YunJheNeural"
   },
   "speaking_rate": "+5%",
   "pause_between_turns_ms": 350,
