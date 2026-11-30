@@ -13,5 +13,6 @@
   "pause_between_turns_ms": 350,
   "output_format": "audio-24khz-48kbitrate-mono-mp3",
   "bitrate_kbps": 48,
-  "max_chars_per_request": 1500
+  "max_chars_per_request": 1500,
+  "episodes_in_feed": 14
 }

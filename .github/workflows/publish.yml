@@ -3,15 +3,17 @@ name: Publish episode
 on:
   push:
     branches: [main]
-    paths: ["episodes/*.md"]
+    paths: ["episodes/*.md", "docs/**", "scripts/build.py", "config.json", ".github/workflows/publish.yml"]
   workflow_dispatch:
     inputs:
       date:
-        description: "Re-publish one date (YYYY-MM-DD); leave empty to publish every script that has no release yet"
+        description: "Re-synthesize one date (YYYY-MM-DD); leave empty to only publish scripts that have no audio yet"
         required: false
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 concurrency:
   group: publish
@@ -20,6 +22,9 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -29,7 +34,7 @@ jobs:
 
       - run: pip install requests
 
-      - name: Synthesize new episodes and upload as releases
+      - name: Synthesize new episodes and store them as releases
         env:
           AZURE_SPEECH_KEY: ${{ secrets.AZURE_SPEECH_KEY }}
           AZURE_SPEECH_REGION: ${{ secrets.AZURE_SPEECH_REGION }}
@@ -48,10 +53,32 @@ jobs:
             echo "::endgroup::"
           done
 
-      - name: Commit updated feed
+      - name: Commit episode index
         run: |
           git config user.name "podcast-bot"
           git config user.email "podcast-bot@users.noreply.github.com"
-          git add docs/feed.xml episodes/index.json
-          git diff --cached --quiet || git commit -m "Update feed"
+          git add episodes/index.json
+          git diff --cached --quiet || git commit -m "Update episode index"
           git push
+
+      - name: Build site (feed + recent MP3s)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir -p site/episodes
+          cp docs/index.html docs/cover.png site/
+          python scripts/build.py feed site
+          while read -r d; do
+            if [ -f "out/$d.mp3" ]; then cp "out/$d.mp3" site/episodes/
+            else gh release download "ep-$d" -p "$d.mp3" -D site/episodes; fi
+          done < site/keep.txt
+          rm site/keep.txt
+          ls -la site site/episodes
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

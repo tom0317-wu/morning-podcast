@@ -3,7 +3,7 @@
 
 Usage:
   python scripts/build.py synth episodes/2026-12-01.md out/2026-12-01.mp3
-  python scripts/build.py feed           # rebuild docs/feed.xml from episodes/index.json
+  python scripts/build.py feed site      # write site/feed.xml + site/keep.txt from episodes/index.json
   python scripts/build.py ssml episodes/2026-12-01.md   # print SSML chunks (no API call)
 
 Script format (episodes/YYYY-MM-DD.md):
@@ -125,16 +125,22 @@ def synth(script_path, out_path):
 
 # ---------- feed ----------
 
-def rebuild_feed():
+def rebuild_feed(out_dir):
+    """Write feed.xml for the newest KEEP episodes into out_dir, plus keep.txt listing their dates.
+
+    The MP3s are served by GitHub Pages from <site>/episodes/<date>.mp3 (no redirects, so
+    podcast apps can stream and seek reliably); the workflow copies them in from the releases.
+    """
     idx_path = ROOT / "episodes" / "index.json"
     episodes = json.loads(idx_path.read_text(encoding="utf-8")) if idx_path.exists() else []
     episodes.sort(key=lambda e: e["date"], reverse=True)
+    episodes = episodes[:CONFIG.get("episodes_in_feed", 14)]
     owner, repo = CONFIG["github_owner"], CONFIG["github_repo"]
     site = f"https://{owner}.github.io/{repo}/"
     items = []
     for e in episodes:
         pub = datetime.fromisoformat(e["date"]).replace(hour=6, tzinfo=TPE)
-        mp3 = f"https://github.com/{owner}/{repo}/releases/download/ep-{e['date']}/{e['date']}.mp3"
+        mp3 = f"{site}episodes/{e['date']}.mp3"
         dur = e.get("seconds", 0)
         items.append(f"""    <item>
       <title>{escape(e['title'])}</title>
@@ -159,9 +165,11 @@ def rebuild_feed():
   </channel>
 </rss>
 """
-    (ROOT / "docs").mkdir(exist_ok=True)
-    (ROOT / "docs" / "feed.xml").write_text(feed, encoding="utf-8")
-    print(f"feed.xml rebuilt with {len(episodes)} episodes")
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "feed.xml").write_text(feed, encoding="utf-8")
+    (out / "keep.txt").write_text("".join(e["date"] + "\n" for e in episodes), encoding="utf-8")
+    print(f"feed.xml written to {out} with {len(episodes)} episodes")
 
 
 def record_episode(date, meta, size, seconds, chars):
@@ -189,8 +197,7 @@ if __name__ == "__main__":
         script, out = sys.argv[2], sys.argv[3]
         meta, size, seconds, chars = synth(script, out)
         record_episode(Path(script).stem, meta, size, seconds, chars)
-        rebuild_feed()
     elif cmd == "feed":
-        rebuild_feed()
+        rebuild_feed(sys.argv[2] if len(sys.argv) > 2 else "site")
     else:
         print(__doc__)
