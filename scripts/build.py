@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Turn episode scripts into MP3 files (Azure Speech) and rebuild the podcast RSS feed.
+"""Turn episode scripts into MP3 files (Google Cloud Text-to-Speech or Azure Speech, set by
+"tts_provider" in config.json or the TTS_PROVIDER env var) and rebuild the podcast RSS feed.
 
 Usage:
   python scripts/build.py synth episodes/2026-12-01.md out/2026-12-01.mp3
@@ -15,6 +16,7 @@ Script format (episodes/YYYY-MM-DD.md):
   Johnny：……（停頓）……
 Lines that do not start with a host name are ignored (headings, notes, source lists).
 """
+import base64
 import json
 import os
 import re
@@ -84,7 +86,26 @@ def build_chunks(turns):
 
 # ---------- synthesis ----------
 
-def synth(script_path, out_path):
+def provider():
+    return (os.environ.get("TTS_PROVIDER") or CONFIG.get("tts_provider", "azure")).strip().lower()
+
+
+def post_with_retry(label, send):
+    """Call send() until it returns audio bytes; retry on rate limits and server errors."""
+    for attempt in range(6):
+        r = send()
+        if r.status_code == 200:
+            return r
+        if r.status_code in (429, 500, 502, 503, 504):
+            wait = 10 * (attempt + 1)
+            print(f"  {label} got {r.status_code}, retry in {wait}s")
+            time.sleep(wait)
+            continue
+        raise SystemExit(f"TTS error {r.status_code} on {label}: {r.text[:300]}")
+    raise SystemExit(f"{label} failed after retries")
+
+
+def azure_requests(turns):
     key = os.environ["AZURE_SPEECH_KEY"]
     region = os.environ["AZURE_SPEECH_REGION"].strip().lower().replace(" ", "")
     url = f"https://{region}.tts.speech.microsoft.com/cognitiveservices/v1"
@@ -94,31 +115,82 @@ def synth(script_path, out_path):
         "X-Microsoft-OutputFormat": CONFIG["output_format"],
         "User-Agent": "morning-podcast",
     }
+    for ssml in build_chunks(turns):
+        yield lambda ssml=ssml: requests.post(url, headers=headers, data=ssml.encode("utf-8"), timeout=120), 3
+
+
+def split_long(text, limit):
+    """Split one turn at sentence ends so each piece stays under `limit` characters."""
+    if len(text) <= limit:
+        return [text]
+    pieces, cur = [], ""
+    for sent in re.split(r"(?<=[。！？；…])", text):
+        if cur and len(cur) + len(sent) > limit:
+            pieces.append(cur)
+            cur = ""
+        while len(sent) > limit:  # a single very long sentence: cut at a comma, else hard cut
+            cut = max(sent.rfind("，", 0, limit), sent.rfind("、", 0, limit))
+            cut = cut + 1 if cut > 0 else limit
+            pieces.append(sent[:cut])
+            sent = sent[cut:]
+        cur += sent
+    if cur:
+        pieces.append(cur)
+    return pieces
+
+
+def google_requests(turns):
+    """One request per turn (or per piece of a long turn): Google allows 5,000 bytes per request,
+    and a Chinese character is 3 bytes, so pieces are kept to max_chars_per_request characters."""
+    g = CONFIG["google"]
+    key = os.environ["GOOGLE_TTS_API_KEY"].strip()
+    url = "https://texttospeech.googleapis.com/v1/text:synthesize"
+    headers = {"X-Goog-Api-Key": key, "Content-Type": "application/json; charset=utf-8"}
+    pause = CONFIG["pause_between_turns_ms"]
+    for host, text in turns:
+        pieces = split_long(re.sub(r"\*\*|__|`", "", text), g["max_chars_per_request"])
+        for i, piece in enumerate(pieces):
+            tail = f'<break time="{pause}ms"/>' if i == len(pieces) - 1 else ""
+            body = {
+                "input": {"ssml": f"<speak>{turn_to_ssml(piece)}{tail}</speak>"},
+                "voice": {"languageCode": g["language_code"], "name": g["voices"][host]},
+                "audioConfig": {"audioEncoding": "MP3", "speakingRate": g["speaking_rate"]},
+            }
+            yield lambda body=body: requests.post(url, headers=headers, json=body, timeout=120), 0.3
+
+
+def audio_bytes(r):
+    if provider() == "google":
+        return base64.b64decode(r.json()["audioContent"])
+    return r.content
+
+
+def mp3_seconds(path):
+    try:
+        from mutagen.mp3 import MP3
+        return int(round(MP3(path).info.length))
+    except Exception as e:  # mutagen missing or file unreadable: estimate from the bitrate
+        print(f"  (duration estimated from bitrate: {e})")
+        return int(Path(path).stat().st_size * 8 / (CONFIG["bitrate_kbps"] * 1000))
+
+
+def synth(script_path, out_path):
     meta, turns = parse_script(script_path)
-    chunks = build_chunks(turns)
+    name = provider()
+    calls = list(google_requests(turns) if name == "google" else azure_requests(turns))
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     total_chars = sum(len(t) for _, t in turns)
-    print(f"{len(turns)} turns, {total_chars} chars, {len(chunks)} requests")
+    print(f"{name}: {len(turns)} turns, {total_chars} chars, {len(calls)} requests")
     with out.open("wb") as f:
-        for i, ssml in enumerate(chunks, 1):
-            for attempt in range(6):
-                r = requests.post(url, headers=headers, data=ssml.encode("utf-8"), timeout=120)
-                if r.status_code == 200:
-                    f.write(r.content)
-                    print(f"  chunk {i}/{len(chunks)} ok ({len(r.content)} bytes)")
-                    break
-                if r.status_code in (429, 500, 502, 503):
-                    wait = 10 * (attempt + 1)
-                    print(f"  chunk {i} got {r.status_code}, retry in {wait}s")
-                    time.sleep(wait)
-                    continue
-                raise SystemExit(f"Azure error {r.status_code}: {r.text[:300]}")
-            else:
-                raise SystemExit(f"chunk {i} failed after retries")
-            time.sleep(3)  # stay well under the free tier's request rate
+        for i, (send, gap) in enumerate(calls, 1):
+            data = audio_bytes(post_with_retry(f"request {i}/{len(calls)}", send))
+            f.write(data)
+            if i % 20 == 0 or i == len(calls):
+                print(f"  {i}/{len(calls)} ok")
+            time.sleep(gap)
     size = out.stat().st_size
-    seconds = int(size * 8 / (CONFIG["bitrate_kbps"] * 1000))
+    seconds = mp3_seconds(out)
     print(f"wrote {out} ({size} bytes, ~{seconds // 60} min)")
     return meta, size, seconds, total_chars
 

@@ -5,6 +5,16 @@
   "language": "zh-tw",
   "github_owner": "tom0317-wu",
   "github_repo": "morning-podcast",
+  "tts_provider": "google",
+  "google": {
+    "language_code": "cmn-TW",
+    "voices": {
+      "Peggy": "cmn-TW-Wavenet-A",
+      "Johnny": "cmn-TW-Wavenet-B"
+    },
+    "speaking_rate": 1.05,
+    "max_chars_per_request": 1200
+  },
   "voices": {
     "Peggy": "zh-TW-HsiaoChenNeural",
     "Johnny": "zh-TW-YunJheNeural"
