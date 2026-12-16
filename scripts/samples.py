@@ -4,6 +4,7 @@
 Google Cloud Text-to-Speech (needs GOOGLE_TTS_API_KEY): asks Google for every voice it has for
 Taiwan Mandarin (cmn-TW) and makes one sample per voice, at the show's speaking rate.
 The list, with each voice's gender, is written to samples/voices.txt.
+VARIANTS adds pitch and speed variations of the WaveNet voices (files named variant_...).
 
 Azure (only if AZURE_SPEECH_KEY and AZURE_SPEECH_REGION are set and still work): one sample each of
 the current hosts' voices, so the two can be compared side by side.
@@ -21,6 +22,16 @@ TEXT = ("早安，歡迎收聽通勤晨報，今天是十二月十五日星期�
         "我們每天會整理台灣與國際新聞、美股與台股、匯率和半導體產業的消息，"
         "已經確認的事實才當事實講，傳聞會直接說明是傳聞。"
         "那我們先來看今天的第一則新聞吧！")
+
+# Pitch is in semitones (-20 to +20); 1.05 is the show's normal speed.
+VARIANTS = [
+    ("cmn-TW-Wavenet-A", 2, 1.05), ("cmn-TW-Wavenet-A", 4, 1.05), ("cmn-TW-Wavenet-A", -2, 1.05),
+    ("cmn-TW-Wavenet-A", 2, 1.12),
+    ("cmn-TW-Wavenet-B", -2, 1.05), ("cmn-TW-Wavenet-B", -4, 1.05), ("cmn-TW-Wavenet-B", 2, 1.05),
+    ("cmn-TW-Wavenet-B", -2, 1.12),
+    ("cmn-TW-Wavenet-C", -2, 1.05), ("cmn-TW-Wavenet-C", -4, 1.05), ("cmn-TW-Wavenet-C", 2, 1.05),
+    ("cmn-TW-Wavenet-C", -2, 1.12),
+]
 
 out = Path("samples")
 out.mkdir(exist_ok=True)
@@ -57,6 +68,22 @@ if gkey:
             ok += 1
         else:
             print(f"SKIP {name}: HTTP {r.status_code} {r.text[:150]}")
+    # Variations of the WaveNet voices: (voice, pitch in semitones, speaking rate)
+    for name, pitch, rate in VARIANTS:
+        body = {
+            "input": {"text": TEXT},
+            "voice": {"languageCode": g["language_code"], "name": name},
+            "audioConfig": {"audioEncoding": "MP3", "speakingRate": rate, "pitch": pitch},
+        }
+        r = requests.post("https://texttospeech.googleapis.com/v1/text:synthesize",
+                          headers=headers, json=body, timeout=60)
+        label = f"variant_{name}_pitch{pitch:+g}_rate{rate:g}"
+        if r.status_code == 200:
+            (out / f"{label}.mp3").write_bytes(base64.b64decode(r.json()["audioContent"]))
+            print(f"OK   {label}")
+            ok += 1
+        else:
+            print(f"SKIP {label}: HTTP {r.status_code} {r.text[:150]}")
 else:
     print("GOOGLE_TTS_API_KEY not set: skipping Google samples")
 

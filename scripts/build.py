@@ -154,7 +154,8 @@ def google_requests(turns):
             body = {
                 "input": {"ssml": f"<speak>{turn_to_ssml(piece)}{tail}</speak>"},
                 "voice": {"languageCode": g["language_code"], "name": g["voices"][host]},
-                "audioConfig": {"audioEncoding": "MP3", "speakingRate": g["speaking_rate"]},
+                "audioConfig": {"audioEncoding": "MP3", "speakingRate": g["speaking_rate"],
+                                "pitch": g.get("pitch", {}).get(host, 0)},
             }
             yield lambda body=body: requests.post(url, headers=headers, json=body, timeout=120), 0.3
 

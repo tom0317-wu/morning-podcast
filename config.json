@@ -12,6 +12,10 @@
       "Peggy": "cmn-TW-Wavenet-A",
       "Johnny": "cmn-TW-Wavenet-B"
     },
+    "pitch": {
+      "Peggy": 0,
+      "Johnny": 0
+    },
     "speaking_rate": 1.05,
     "max_chars_per_request": 1200
   },
