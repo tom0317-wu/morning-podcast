@@ -13,7 +13,7 @@
       "Johnny": "cmn-TW-Wavenet-B"
     },
     "pitch": {
-      "Peggy": 0,
+      "Peggy": -2,
       "Johnny": 2
     },
     "speaking_rate": 1.05,
