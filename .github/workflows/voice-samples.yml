@@ -2,6 +2,11 @@ name: Voice samples
 
 on:
   workflow_dispatch:
+    inputs:
+      full_episode:
+        description: "Also make a full test episode with the voices in config.json (YYYY-MM-DD, or 'latest'; empty = no)"
+        required: false
+        default: ""
 
 jobs:
   samples:
@@ -11,13 +16,30 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install requests
-      - name: Make one short sample per Taiwan voice
+      - run: pip install requests mutagen
+      - name: Make one short sample per Taiwan voice (Google, plus the current Azure voices)
         env:
+          GOOGLE_TTS_API_KEY: ${{ secrets.GOOGLE_TTS_API_KEY }}
           AZURE_SPEECH_KEY: ${{ secrets.AZURE_SPEECH_KEY }}
           AZURE_SPEECH_REGION: ${{ secrets.AZURE_SPEECH_REGION }}
         run: python scripts/samples.py
+      - name: Make a full test episode (not published)
+        if: ${{ github.event.inputs.full_episode != '' }}
+        env:
+          GOOGLE_TTS_API_KEY: ${{ secrets.GOOGLE_TTS_API_KEY }}
+          AZURE_SPEECH_KEY: ${{ secrets.AZURE_SPEECH_KEY }}
+          AZURE_SPEECH_REGION: ${{ secrets.AZURE_SPEECH_REGION }}
+          WANT: ${{ github.event.inputs.full_episode }}
+        run: |
+          set -e
+          # use the newest scripts from main, so the test reads a real recent episode
+          git fetch --depth=1 origin main
+          git checkout FETCH_HEAD -- episodes
+          if [ "$WANT" = "latest" ]; then d=$(ls episodes/*.md | sort | tail -1 | xargs basename | sed 's/\.md$//'); else d="$WANT"; fi
+          python scripts/build.py synth "episodes/$d.md" "samples/test-episode-$d.mp3"
       - uses: actions/upload-artifact@v4
         with:
           name: voice-samples
-          path: samples/*.mp3
+          path: |
+            samples/*.mp3
+            samples/voices.txt

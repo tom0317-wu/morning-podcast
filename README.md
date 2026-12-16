@@ -1,6 +1,6 @@
 # 通勤晨報 (morning-podcast)
 
-平日早上的雙主持新聞 Podcast。稿子由 Claude 每天清晨寫好推到 `episodes/`，GitHub Actions 用 Azure Speech 轉成 MP3（存檔在 Release），再把 RSS 和最近 14 集 MP3 部署到 GitHub Pages。
+平日早上的雙主持新聞 Podcast。稿子由 Claude 每天清晨寫好推到 `episodes/`，GitHub Actions 用 Google Cloud Text-to-Speech（台灣腔 cmn-TW 聲音）轉成 MP3（存檔在 Release），再把 RSS 和最近 14 集 MP3 部署到 GitHub Pages。
 
 訂閱網址：`https://tom0317-wu.github.io/morning-podcast/feed.xml`
 
@@ -12,9 +12,16 @@
 
 ## 一次性設定
 
-- Settings → Secrets and variables → Actions：新增 `AZURE_SPEECH_KEY`、`AZURE_SPEECH_REGION`（例如 `eastasia`）。
+- Google Cloud：建立專案、設定帳單帳戶、啟用 **Cloud Text-to-Speech API**，再建立只限這個 API 使用的 API 金鑰。
+- Settings → Secrets and variables → Actions：新增 `GOOGLE_TTS_API_KEY`（上一步的金鑰）。
 - Settings → Pages：Source 選 **GitHub Actions**。
-- 想先試聽聲音：Actions → Voice samples → Run workflow，跑完下載 artifact。
+- 想先試聽聲音：Actions → Voice samples → Run workflow，跑完下載 artifact（會列出 Google 所有台灣腔聲音，`voices.txt` 有名稱和性別）。
+
+### 換語音服務
+
+`config.json` 的 `tts_provider` 選 `google` 或 `azure`。Google 的聲音在 `google.voices`，Azure 的在 `voices`（要 `AZURE_SPEECH_KEY`、`AZURE_SPEECH_REGION`）。
+
+用量：一集約 1.8 萬字元（Google 計費會算 SSML 標記），一個月約 40 萬，在 WaveNet／Standard 聲音每月的免費額度內。
 
 ## 稿子格式
 
@@ -29,7 +36,7 @@ Johnny：……（停頓）……
 
 - 只有 `Peggy：` / `Johnny：` 開頭的行會被念出來；標題、來源清單等其他行會被略過，可以放在檔案最後。
 - `（停頓）` 會變成 0.6 秒停頓。
-- 聲音與語速在 `config.json` 設定。
+- 聲音與語速在 `config.json` 設定（Google 的語速是 `google.speaking_rate`，1.05 約等於原本的 +5%）。
 
 ## 內容規則
 
